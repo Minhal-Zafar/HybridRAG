@@ -35,7 +35,7 @@ function answerHtml(ex, chunks) {
   const inCode = (i) => fences.some(([s, e]) => i > s && i < e);
   const sentenceEnd = (i) => {
     const re = /[.!?](?=\s|$)|\n/g;
-    re.lastIndex = i;
+    re.lastIndex = Math.max(0, i - 1); // a span that ends on its own "." belongs to that sentence
     for (let m; (m = re.exec(a)); ) if (!inCode(m.index)) return m[0] === "\n" ? m.index : m.index + 1;
     return a.length;
   };
