@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HybridRAG: hybrid search RAG, measured</title>
+<meta name="description" content="Hybrid search RAG over the Kubernetes and LangChain docs: BM25 + vectors, reciprocal rank fusion, Cohere rerank and cited answers, with an eval of every retriever.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Fragment+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap nav-row">
+    <a class="brand" href="#top">HybridRAG</a>
+    <nav class="nav-links">
+      <a href="#pipeline">Pipeline</a>
+      <a href="#results">Results</a>
+      <a href="#examples">Examples</a>
+      <a href="#limits">Limits</a>
+    </nav>
+    <a class="btn btn-dark" href="https://github.com/Minhal-Zafar/HybridRAG">GitHub</a>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero wrap">
+    <p class="label">Retrieval · Reranking · Evaluation</p>
+    <h1>Hybrid search RAG over the Kubernetes and LangChain docs, measured.</h1>
+    <p class="lead">Keyword search and vector search run side by side, get merged with reciprocal rank fusion,
+      reranked by Cohere and answered with citations that are checked against their sources.
+      Then every stage is scored on 120 questions to see what actually helps.</p>
+    <div class="hero-actions">
+      <a class="btn btn-accent" href="#results">See the results</a>
+      <a class="btn btn-outline" href="#examples">Try the examples</a>
+    </div>
+    <dl class="stats" id="stats"></dl>
+  </section>
+
+  <section class="section wrap" id="pipeline">
+    <p class="label">Pipeline</p>
+    <h2>Five steps, each one measurable.</h2>
+    <ol class="steps">
+      <li><span class="num">01</span><h3>Chunk and embed</h3>
+        <p>574 doc pages cleaned of template markup, split at headings into 7,353 chunks of ~1,500 characters,
+          embedded with Cohere <code>embed-v4.0</code> and stored in Pinecone.</p><p class="tags">LangChain splitter · Cohere · Pinecone</p></li>
+      <li><span class="num">02</span><h3>Keyword index</h3>
+        <p>A BM25 index over the same chunks. Identifiers like <code>spec.replicas</code> and
+          <code>--dry-run</code> are indexed whole and split, so exact-term questions match.</p><p class="tags">rank_bm25</p></li>
+      <li><span class="num">03</span><h3>Fuse</h3>
+        <p>Both retrievers return their top 20; reciprocal rank fusion merges them, rewarding chunks
+          that rank well in both lists.</p><p class="tags">RRF, k = 60</p></li>
+      <li><span class="num">04</span><h3>Rerank</h3>
+        <p>A cross-encoder reads the question with each of the 20 fused chunks and keeps the best 5.</p>
+        <p class="tags">Cohere rerank-v3.5</p></li>
+      <li><span class="num">05</span><h3>Answer and verify</h3>
+        <p>Command A answers from the 5 chunks with grounded citations. Every sentence no citation
+          covers is flagged as an unsupported claim.</p><p class="tags">Cohere Command A · claim check</p></li>
+    </ol>
+  </section>
+
+  <section class="band" id="results">
+    <div class="wrap">
+      <p class="label label-light">Evaluation</p>
+      <h2>Reranking does the work. Fusion alone does not.</h2>
+      <p class="lead lead-light">120 questions (60 per corpus), each labelled with its source page and a verbatim
+        answer quote. A retrieved chunk counts as a hit if it comes from that page and contains the quote.</p>
+      <div class="tabs" role="tablist" id="corpus-tabs"></div>
+      <div class="results" id="results-table"></div>
+      <div class="findings">
+        <div><h3>Rerank lifts Kubernetes</h3><p>Recall@5 rises from 0.93 (vectors) to 0.97 and MRR from 0.75 to 0.84.
+          The reranker rescued 5 questions that hybrid fusion missed.</p></div>
+        <div><h3>Fusion alone ties vectors</h3><p>Cohere embeddings are already strong; BM25's weaker ranking pulls
+          some good chunks down. Hybrid's value is a better candidate pool for the reranker.</p></div>
+        <div><h3>BM25 still finds things</h3><p>On 6 questions keyword search found the answer and vector search did not.
+          On LangChain, rerank only matches vectors (0.92 / 0.79).</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section wrap" id="examples">
+    <p class="label">Examples</p>
+    <h2>30 questions, every retriever's top 5.</h2>
+    <p class="lead">Pick a question to see the cited answer, which sentences the claim check flagged,
+      and where the correct chunk ranked in each mode. Answers were generated once, offline.</p>
+    <div class="tabs" role="tablist" id="example-tabs"></div>
+    <div class="explorer">
+      <ul class="qlist" id="qlist"></ul>
+      <article class="detail" id="detail"></article>
+    </div>
+  </section>
+
+  <section class="section wrap" id="limits">
+    <p class="label">Limits</p>
+    <h2>What these numbers do not prove.</h2>
+    <div class="limits">
+      <div><h3>Small sample</h3><p>One question is 0.017 of a corpus score, so gaps of 0.01–0.03 are noise.
+        Only the BM25 gap and the Kubernetes rerank gain are clearly real.</p></div>
+      <div><h3>Generated questions</h3><p>Command A wrote the questions from the chunks. Even when told to paraphrase,
+        it reuses some wording, so scores are likely a little optimistic, and kinder to BM25.</p></div>
+      <div><h3>Claim check is shallow</h3><p>It checks that each sentence is covered by a citation, not that the
+        cited text truly supports it. It catches answers built from model memory, not subtle misreadings.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="wrap footer-row">
+    <div><p class="brand">HybridRAG</p><p class="muted">Python · LangChain · rank_bm25 · Pinecone · Cohere Embed, Rerank, Command A · FastAPI</p></div>
+    <div class="footer-links">
+      <a href="https://github.com/Minhal-Zafar/HybridRAG">Code</a>
+      <a href="https://github.com/Minhal-Zafar">GitHub</a>
+      <a href="https://www.linkedin.com/in/minhal-zafar/">LinkedIn</a>
+    </div>
+  </div>
+  <div class="wrap"><p class="muted small">Docs content © The Kubernetes Authors (CC BY 4.0) and LangChain (MIT). Built by Minhal Zafar.</p></div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

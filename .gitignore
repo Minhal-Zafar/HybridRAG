@@ -1,0 +1,9 @@
+.venv/
+corpus_raw/
+.env
+__pycache__/
+.pytest_cache/
+data/embeddings.jsonl
+data/eval_rows.jsonl
+data/showcase_answers.jsonl
+*.tmp
