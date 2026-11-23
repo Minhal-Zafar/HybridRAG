@@ -82,7 +82,7 @@ function renderDetail(data, ex) {
   $("#detail").innerHTML =
     `<h3>${esc(ex.question)}</h3>` +
     `<p class="meta">${CORPORA[ex.corpus]} · labelled source: <a href="${esc(ex.url)}" target="_blank" rel="noopener">${esc(ex.url.replace(/^https:\/\//, ""))}</a></p>` +
-    `<div class="answer">${answerHtml(ex, data.chunks)}</div>${check}<div id="source-slot"></div>` +
+    `<div class="answer">${answerHtml(ex, data.chunks)}</div>${check}<div id="source-slot"></div><div id="map-slot"></div>` +
     `<p class="subhead">Top 5 per retriever (highlight = correct chunk)</p><div class="modes">${modes}</div>`;
   $("#detail").onclick = (e) => {
     const cite = e.target.closest(".cite"), row = e.target.closest("[data-chunk]");
@@ -94,6 +94,8 @@ function renderDetail(data, ex) {
       $("#source-slot").scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
   };
+  $("#map-slot").appendChild(searchMap.card); // same node moved each time: the canvas keeps its listeners
+  searchMap.select(ex);
 }
 
 function renderList(data, corpus) {
@@ -111,10 +113,131 @@ function renderList(data, corpus) {
   renderDetail(data, list[0]);
 }
 
-fetch("data/showcase.json").then((r) => r.json()).then((data) => {
+// Charts are defined below; this runs after the whole file has loaded.
+window.addEventListener("DOMContentLoaded", () => Promise.all(
+  ["data/showcase.json", "data/map.json"].map((u) => fetch(u).then((r) => r.json()))
+).then(([data, map]) => {
   const best = data.summary.all["hybrid+rerank"];
   $("#stats").innerHTML = [["Doc pages", "574"], ["Chunks", "7,353"], ["Eval questions", data.summary.all.n],
     ["Best recall@5", best["recall@5"].toFixed(2)]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
-  tabs($("#corpus-tabs"), CORPORA, (k) => renderResults(data.summary, k));
+  tabs($("#corpus-tabs"), CORPORA, (k) => { renderResults(data.summary, k); renderRanks(data.ranks, k); });
+  searchMap.init(map, data);
   tabs($("#example-tabs"), CORPORA, (k) => renderList(data, k));
-});
+}));
+
+/* ---------- charts ---------- */
+const RANK_STEPS = [ // sequential, one hue: brighter = better rank (on the navy band)
+  { key: 1, label: "#1", color: "#c3caff", dark: true }, { key: 2, label: "#2", color: "#97a3fb", dark: true },
+  { key: 3, label: "#3", color: "#7383f6" }, { key: 4, label: "#4", color: "#5568ec" },
+  { key: 5, label: "#5", color: "#4357d4" }, { key: null, label: "missed", color: "#5b6375" },
+];
+const CORPUS_COLORS = ["#4056f4", "#eb6834"]; // validated pair (light surface, all pairs)
+const tip = () => $("#tip");
+
+function showTip(html, x, y, host) {
+  const t = tip(), r = host.getBoundingClientRect(), wrap = $(".map-wrap").getBoundingClientRect();
+  t.innerHTML = html;
+  t.hidden = false;
+  const left = Math.min(x - wrap.left + 14, wrap.width - t.offsetWidth - 4);
+  t.style.left = `${Math.max(4, left)}px`;
+  t.style.top = `${y - wrap.top + 14}px`;
+}
+
+function renderRanks(rows, corpus) {
+  const sub = rows.filter((r) => corpus === "all" || r.corpus === corpus);
+  $("#rank-legend").innerHTML = RANK_STEPS.map((s) => `<li><i style="background:${s.color}"></i>${s.label}</li>`).join("");
+  $("#rank-chart").innerHTML = MODES.map((m) => {
+    const segs = RANK_STEPS.map((s) => {
+      const n = sub.filter((r) => r[m] === s.key).length;
+      if (!n) return "";
+      const pct = (100 * n) / sub.length;
+      const text = pct >= 9 ? `${s.label} ${pct.toFixed(0)}%` : "";
+      return `<div class="seg${s.dark ? "" : " light-text"}" style="flex:${n};background:${s.color}" ` +
+        `title="${MODE_NAMES[m]}: ${n} of ${sub.length} questions ${s.key ? "at " + s.label : "missed"} (${pct.toFixed(1)}%)">${text}</div>`;
+    }).join("");
+    return `<div class="rank-row" role="img" aria-label="${MODE_NAMES[m]} rank distribution"><span class="mode">${MODE_NAMES[m]}</span><div class="stack">${segs}</div></div>`;
+  }).join("");
+}
+
+const searchMap = {
+  data: null, ex: null, mode: "hybrid+rerank", pts: [],
+  init(map, showcase) {
+    this.data = map;
+    this.chunks = showcase.chunks;
+    this.card = document.querySelector(".map-card");
+    const c = $("#map");
+    $("#map-legend").innerHTML =
+      `<li><i style="background:${CORPUS_COLORS[0]}"></i>Kubernetes chunk</li><li><i style="background:${CORPUS_COLORS[1]}"></i>LangChain chunk</li>` +
+      `<li><i class="ring"></i>retrieved (number = rank)</li><li><i class="ring dash"></i>correct chunk</li>`;
+    tabs($("#map-modes"), { "hybrid+rerank": "Hybrid + rerank", hybrid: "Hybrid", vector: "Vector", bm25: "BM25" },
+      (m) => { this.mode = m; this.draw(); });
+    c.addEventListener("mousemove", (e) => this.hover(e));
+    c.addEventListener("mouseleave", () => (tip().hidden = true));
+    window.addEventListener("resize", () => this.draw());
+  },
+  select(ex) { this.ex = ex; this.draw(); },
+  draw() {
+    const c = $("#map");
+    if (!this.data || !c.clientWidth) return;
+    const dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight, pad = 28;
+    c.width = W * dpr; c.height = H * dpr;
+    const g = c.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, W, H);
+    const sx = (x) => pad + (x / 1000) * (W - 2 * pad), sy = (y) => pad + (y / 1000) * (H - 2 * pad);
+    this.pts = this.data.points.map(([x, y, corpus, page]) => [sx(x), sy(y), corpus, page]);
+    const focus = this.ex ? (this.ex.corpus === "langchain" ? 1 : 0) : -1;
+    for (const [x, y, corpus] of this.pts) { // background: every chunk; the other corpus fades back
+      g.globalAlpha = focus === -1 || corpus === focus ? 0.38 : 0.12;
+      g.fillStyle = CORPUS_COLORS[corpus];
+      g.fillRect(x - 1.2, y - 1.2, 2.4, 2.4);
+    }
+    g.globalAlpha = 1;
+    g.font = "11px 'Fragment Mono', monospace";
+    g.textAlign = "center";
+    const placed = [];
+    for (const l of this.data.labels) {
+      const t = l.text.toUpperCase(), w = g.measureText(t).width + 8, y = sy(l.y);
+      const x = Math.min(Math.max(sx(l.x), w / 2 + 2), W - w / 2 - 2); // keep labels inside the canvas
+      const box = [x - w / 2, y - 9, x + w / 2, y + 5];
+      if (placed.some((o) => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1])) continue;
+      placed.push(box);
+      g.fillStyle = "rgba(255,255,255,.85)";
+      g.fillRect(box[0], box[1], w, 14);
+      g.fillStyle = "#525252";
+      g.fillText(t, x, y + 2);
+    }
+    if (!this.ex) return;
+    const at = (id) => this.pts[this.data.index[id]];
+    const gold = at(this.ex.source_id), ids = this.ex.retrieved[this.mode];
+    g.strokeStyle = "rgba(20,20,20,.28)";
+    g.lineWidth = 1;
+    for (const id of ids) { const p = at(id); g.beginPath(); g.moveTo(gold[0], gold[1]); g.lineTo(p[0], p[1]); g.stroke(); }
+    g.setLineDash([4, 3]); g.lineWidth = 2; g.strokeStyle = "#141414";
+    g.beginPath(); g.arc(gold[0], gold[1], 13, 0, 2 * Math.PI); g.stroke();
+    g.setLineDash([]);
+    ids.forEach((id, i) => {
+      const p = at(id);
+      g.beginPath(); g.arc(p[0], p[1], 7, 0, 2 * Math.PI);
+      g.fillStyle = "#fff"; g.fill(); // surface ring keeps overlapping marks apart
+      g.lineWidth = 2; g.strokeStyle = "#141414"; g.stroke();
+      g.fillStyle = "#141414"; g.font = "500 10px Inter, sans-serif"; g.fillText(String(i + 1), p[0], p[1] + 3.5);
+    });
+    const r = this.ex.ranks[this.mode];
+    $("#map-caption").textContent = `${MODE_NAMES[this.mode]} for "${this.ex.question}" — ` +
+      (r ? `the correct chunk (dashed ring) is result #${r}.` : "the correct chunk (dashed ring) is not in its top 5.");
+  },
+  hover(e) {
+    const c = $("#map"), b = c.getBoundingClientRect(), mx = e.clientX - b.left, my = e.clientY - b.top;
+    let best = -1, bd = 64; // 8px radius hit target
+    this.pts.forEach(([x, y], i) => { const d = (x - mx) ** 2 + (y - my) ** 2; if (d < bd) { bd = d; best = i; } });
+    if (best < 0) { tip().hidden = true; return; }
+    const [, , corpus, page] = this.pts[best];
+    const id = Object.keys(this.data.index).find((k) => this.data.index[k] === best);
+    const rank = this.ex && id ? this.ex.retrieved[this.mode].indexOf(id) + 1 : 0;
+    const extra = [rank ? `${MODE_NAMES[this.mode]} result #${rank}` : "", this.ex && id === this.ex.source_id ? "correct chunk" : ""]
+      .filter(Boolean).join(" · ");
+    showTip(`<b>${esc(this.data.pages[page])}</b><span class="t2">${corpus ? "LangChain" : "Kubernetes"}${extra ? " · " + extra : ""}</span>`,
+      e.clientX, e.clientY, c);
+  },
+};

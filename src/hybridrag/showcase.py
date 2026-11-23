@@ -44,12 +44,15 @@ def main():
             print(f"{n}/{len(chosen)} uncited={len(done[q['question']]['uncited'])}")
 
     chunk_ids = {i for q in chosen for ids in q["retrieved"].values() for i in ids}
-    examples = [{**{k: q[k] for k in ("corpus", "question", "url", "quote", "ranks", "retrieved")},
+    chunk_ids |= {q["source_id"] for q in chosen}  # the map circles the correct chunk
+    examples = [{**{k: q[k] for k in ("corpus", "question", "url", "quote", "source_id", "ranks", "retrieved")},
                  **{k: done[q["question"]][k] for k in ("answer", "citations", "uncited")}} for q in chosen]
     DOCS_DATA.mkdir(parents=True, exist_ok=True)
     (DOCS_DATA / "showcase.json").write_text(json.dumps({
         "summary": results["summary"],
         "examples": examples,
+        # rank of the correct chunk per mode for all eval questions (rank-distribution chart)
+        "ranks": [{"corpus": q["corpus"], **q["ranks"]} for q in results["questions"]],
         "chunks": {i: {k: by_id()[i][k] for k in ("title", "section", "url", "text")} for i in sorted(chunk_ids)},
     }, ensure_ascii=False), encoding="utf-8")
     print(f"wrote {len(examples)} examples, {len(chunk_ids)} chunks")

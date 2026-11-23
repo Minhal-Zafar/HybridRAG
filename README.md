@@ -42,6 +42,7 @@ answers it. A retrieved chunk is a hit if it comes from that page and contains t
 | Answer | `src/hybridrag/rag.py` | Runs the 4 retrieval modes, reranks with `rerank-v3.5`, answers with `command-a-03-2025` plus citations, and runs the claim check. |
 | Eval | `src/hybridrag/eval.py` | Generates the labelled questions and scores recall@5 and MRR@5. Resumable. |
 | Showcase | `src/hybridrag/showcase.py` | Builds the 30 example answers plus `docs/data/showcase.json` for the site. |
+| Map | `src/hybridrag/viz_map.py` | t-SNE of all chunk embeddings → `docs/data/map.json`, the site's search map (offline, no API calls). |
 
 ## Run it
 
@@ -54,7 +55,7 @@ echo PINECONE_API_KEY=... >> .env
 python src/hybridrag/prepare.py
 PYTHONPATH=src python -m hybridrag.index
 PYTHONPATH=src python -m hybridrag.eval gen && PYTHONPATH=src python -m hybridrag.eval score
-PYTHONPATH=src python -m hybridrag.showcase
+PYTHONPATH=src python -m hybridrag.showcase && PYTHONPATH=src python -m hybridrag.viz_map
 python -m pytest tests
 ```
 

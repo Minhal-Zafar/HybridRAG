@@ -69,6 +69,14 @@
         answer quote. A retrieved chunk counts as a hit if it comes from that page and contains the quote.</p>
       <div class="tabs" role="tablist" id="corpus-tabs"></div>
       <div class="results" id="results-table"></div>
+      <div class="rank-block">
+        <div class="rank-head">
+          <div><h3>Where the correct chunk ranked</h3>
+            <p>Each bar is the questions of the selected corpus, split by the position of the labelled chunk in that mode's top 5.</p></div>
+          <ul class="legend legend-light" id="rank-legend"></ul>
+        </div>
+        <div id="rank-chart" class="rank-chart"></div>
+      </div>
       <div class="findings">
         <div><h3>Rerank lifts Kubernetes</h3><p>Recall@5 rises from 0.93 (vectors) to 0.97 and MRR from 0.75 to 0.84.
           The reranker rescued 5 questions that hybrid fusion missed.</p></div>
@@ -89,6 +97,19 @@
     <div class="explorer">
       <ul class="qlist" id="qlist"></ul>
       <article class="detail" id="detail"></article>
+    </div>
+    <div class="map-card">
+      <div class="map-head">
+        <div><h3>Search map</h3>
+          <p id="map-caption">All 7,353 chunks, placed by t-SNE so that chunks with similar embeddings sit together.
+            Rings show where the selected retriever found its top 5 for the selected question.</p></div>
+        <div class="tabs tabs-tight" role="tablist" id="map-modes"></div>
+      </div>
+      <div class="map-wrap">
+        <canvas id="map" role="img" aria-label="Map of all chunks; the retrieved chunks for the selected question are ringed. The same results are listed in 'Top 5 per retriever' above."></canvas>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+      <ul class="legend" id="map-legend"></ul>
     </div>
   </section>
 

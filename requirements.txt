@@ -6,3 +6,5 @@ pinecone
 python-dotenv
 fastapi
 uvicorn
+scikit-learn
+numpy

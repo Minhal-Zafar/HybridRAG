@@ -96,7 +96,7 @@ h3 { font-size: 20px; line-height: 1.3; }
 .detail .meta { font: 12px var(--mono); color: var(--muted); margin: 10px 0 24px; }
 .detail .meta a { color: var(--accent); }
 .answer { font-size: 15px; color: var(--ink); }
-.answer pre { background: #f0f0f0; border-radius: 8px; padding: 14px; overflow: auto; font: 13px/1.5 var(--mono); }
+.answer pre { background: #f0f0f0; border-radius: 8px; padding: 14px; overflow: auto; max-height: 300px; font: 13px/1.5 var(--mono); }
 .answer pre code { background: none; padding: 0; }
 .cite { all: unset; cursor: pointer; font: 11px var(--mono); color: var(--accent); vertical-align: super; margin-left: 1px; }
 .cite:hover, .cite:focus-visible { text-decoration: underline; }
@@ -111,7 +111,7 @@ h3 { font-size: 20px; line-height: 1.3; }
 .mode-col .rank { font: 11px var(--mono); color: var(--muted); margin-bottom: 8px; }
 .mode-col ol { margin: 0; padding-left: 18px; font-size: 12px; }
 .mode-col li { margin: 3px 0; overflow-wrap: anywhere; }
-.mode-col li button { all: unset; cursor: pointer; }
+.mode-col li button { all: unset; display: block; cursor: pointer; }
 .mode-col li button:hover { text-decoration: underline; }
 .mode-col li.hit { color: var(--accent); font-weight: 500; }
 .source { margin-top: 16px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 16px; font-size: 13px; background: #fff; }
@@ -143,3 +143,39 @@ h3 { font-size: 20px; line-height: 1.3; }
   .bar::before { content: attr(data-l); width: 34px; flex: none; color: #8f99ae; font-size: 11px; }
   .detail { padding: 20px; }
 }
+
+/* charts */
+.legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; font-size: 13px; color: #525252; }
+.legend li { display: flex; align-items: center; gap: 8px; }
+.legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.legend i.ring { background: none; border: 2px solid var(--ink-strong); border-radius: 50%; }
+.legend i.ring.dash { border-style: dashed; width: 14px; height: 14px; }
+.legend-light { color: #c8cedb; }
+.rank-block { margin-top: 56px; }
+.rank-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; margin-bottom: 20px; }
+.rank-head p { color: #c8cedb; font-size: 15px; margin: 8px 0 0; max-width: 56ch; }
+.rank-chart { display: grid; gap: 10px; }
+.rank-row { display: grid; grid-template-columns: 180px 1fr; gap: 24px; align-items: center; }
+.rank-row .mode { font-size: 15px; color: #fff; }
+.stack { display: flex; gap: 2px; height: 28px; }
+.stack .seg { border-radius: 4px; min-width: 2px; position: relative; display: flex; align-items: center; padding-left: 8px; font: 12px var(--mono); color: var(--navy); white-space: nowrap; overflow: hidden; cursor: default; transition: filter .15s; }
+.stack .seg:hover { filter: brightness(1.12); }
+.stack .seg.light-text { color: #fff; }
+.map-card { margin-top: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 28px 32px 24px; }
+.map-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; flex-wrap: wrap; }
+.map-head p { color: #525252; font-size: 14px; max-width: 70ch; margin: 8px 0 0; }
+.tabs-tight { margin: 0; }
+.map-wrap { position: relative; margin: 20px 0 16px; }
+#map { width: 100%; height: 560px; display: block; border-radius: 8px; background: #fff; border: 1px solid var(--line); }
+.tip { position: absolute; pointer-events: none; background: var(--ink-strong); color: #fff; font-size: 12px; line-height: 1.4; padding: 8px 10px; border-radius: 8px; max-width: 280px; box-shadow: 0 4px 16px rgba(0,0,0,.18); z-index: 5; }
+.tip b { font-weight: 500; }
+.tip .t2 { color: #b5b5b5; font: 11px var(--mono); display: block; margin-top: 2px; }
+@media (max-width: 640px) {
+  .rank-row { grid-template-columns: 1fr; gap: 6px; }
+  .map-card { padding: 20px 16px; }
+  #map { height: 420px; }
+  .stack .seg + .seg { font-size: 0; padding: 0; } /* narrow: only the #1 share is labelled; others via legend + hover */
+}
+.detail .map-card { margin-top: 32px; padding: 0; border: 0; background: none; }
+.detail .map-card h3 { font-size: 20px; }
+.detail #map { height: 440px; }
