@@ -285,7 +285,7 @@ const searchMap = {
     this.xyz.forEach((p, i) => {
       const [x, y, s, z] = this.project(p, 0.15 + 0.85 * intro);
       const corpus = this.data.points[i][3];
-      this.pts[i] = [x, y, corpus, this.data.points[i][4]];
+      this.pts[i] = [x, y, corpus, this.data.points[i][4], z]; // z: depth, for hover picking
       const band = Math.max(0, Math.min(3, Math.floor((z + 1.2) / 0.6)));
       bands[corpus * 4 + band].push(x, y, s);
     });
@@ -337,8 +337,8 @@ const searchMap = {
   },
   hover(e) {
     const c = $("#map"), b = c.getBoundingClientRect(), mx = e.clientX - b.left, my = e.clientY - b.top;
-    let best = -1, bd = 64; // 8px radius hit target
-    this.pts.forEach(([x, y], i) => { const d = (x - mx) ** 2 + (y - my) ** 2; if (d < bd) { bd = d; best = i; } });
+    let best = -1, bz = Infinity; // within an 8px hit radius, the dot nearest the viewer wins
+    this.pts.forEach(([x, y, , , z], i) => { if ((x - mx) ** 2 + (y - my) ** 2 < 64 && z < bz) { bz = z; best = i; } });
     if (best < 0) { tip().hidden = true; return; }
     const [, , corpus, page] = this.pts[best];
     const id = Object.keys(this.data.index).find((k) => this.data.index[k] === best);
