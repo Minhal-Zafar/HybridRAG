@@ -162,80 +162,82 @@ function renderRanks(rows, corpus) {
 const STILL = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2); // ease-in-out cubic
 const clamp01 = (t) => Math.max(0, Math.min(1, t));
+const TOUR = ["bm25", "vector", "hybrid", "hybrid+rerank"]; // autoplay: watch results improve, then next question
+const MAP_MODES = { "hybrid+rerank": "Hybrid + rerank", hybrid: "Hybrid", vector: "Vector", bm25: "BM25" };
 
 const searchMap = {
-  data: null, ex: null, mode: "hybrid+rerank", pts: [], bgs: {}, rings: null, anim: null, born: 0,
+  data: null, ex: null, mode: "hybrid+rerank", pts: [], rings: null, anim: null, born: 0,
+  yaw: 0.6, pitch: -0.35, drag: null,
   init(map, showcase) {
     this.data = map;
+    // centre the 0..1000 cube on the origin: [-1, 1] on each axis
+    this.xyz = map.points.map(([x, y, z]) => [(x - 500) / 500, (y - 500) / 500, (z - 500) / 500]);
+    this.labels = map.labels.map((l) => ({ ...l, p: [(l.x - 500) / 500, (l.y - 500) / 500, (l.z - 500) / 500] }));
     const c = $("#map");
     $("#map-legend").innerHTML =
       `<li><i style="background:${CORPUS_COLORS[0]}"></i>Kubernetes chunk</li><li><i style="background:${CORPUS_COLORS[1]}"></i>LangChain chunk</li>` +
-      `<li><i class="ring"></i>retrieved (number = rank)</li><li><i class="ring dash"></i>correct chunk</li>`;
+      `<li><i class="ring"></i>retrieved (number = rank)</li><li><i class="ring dash"></i>correct chunk</li>` +
+      `<li class="muted">drag to rotate</li>`;
     this.layout();
-    tabs($("#map-modes"), { "hybrid+rerank": "Hybrid + rerank", hybrid: "Hybrid", vector: "Vector", bm25: "BM25" },
-      (m) => { this.mode = m; this.retarget(); });
+    tabs($("#map-modes"), MAP_MODES, (m) => { this.mode = m; this.retarget(); });
     const card = c.closest(".map-card");
     ["pointerdown", "keydown"].forEach((ev) => card.addEventListener(ev, () => this.stop()));
-    c.addEventListener("mouseenter", () => this.stop());
     if (!STILL) {
-      let i = 0;
-      this.timer = setInterval(() => { i = (i + 1) % showcase.examples.length; this.select(showcase.examples[i]); }, 4000);
+      let step = 0, i = 0;
+      this.timer = setInterval(() => {
+        step = (step + 1) % TOUR.length;
+        if (step === 0) { i = (i + 1) % showcase.examples.length; this.ex = showcase.examples[i]; }
+        this.setMode(TOUR[step]);
+      }, 2200);
+      this.setMode(TOUR[0]);
     }
-    c.addEventListener("mousemove", (e) => this.hover(e));
+    // drag to rotate
+    c.addEventListener("pointerdown", (e) => { this.drag = [e.clientX, e.clientY, this.yaw, this.pitch]; c.setPointerCapture(e.pointerId); });
+    c.addEventListener("pointermove", (e) => {
+      if (!this.drag) return this.hover(e);
+      const [x0, y0, yaw0, pitch0] = this.drag;
+      this.yaw = yaw0 + (e.clientX - x0) * 0.008;
+      this.pitch = Math.max(-1.3, Math.min(1.3, pitch0 + (e.clientY - y0) * 0.008));
+      this.kick();
+    });
+    c.addEventListener("pointerup", () => (this.drag = null));
+    c.addEventListener("mouseenter", () => this.stop()); // hovering pauses the tour so tooltips are readable
     c.addEventListener("mouseleave", () => (tip().hidden = true));
     window.addEventListener("resize", () => { this.layout(); this.kick(); });
     // animate only while the map is on screen
     new IntersectionObserver(([e]) => { this.visible = e.isIntersecting; this.kick(); }).observe(c);
   },
   select(ex) { this.ex = ex; this.retarget(); },
-  stop() { clearInterval(this.timer); },
+  setMode(m) {
+    this.mode = m;
+    $("#map-modes").querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", t.dataset.k === m));
+    this.retarget();
+  },
+  stop() { clearInterval(this.timer); this.spinning = false; },
+  spinning: !STILL,
 
-  layout() { // screen positions + one cached background bitmap per focused corpus
+  layout() {
     const c = $("#map");
     if (!c.clientWidth) return;
-    const dpr = window.devicePixelRatio || 1, W = c.clientWidth, H = c.clientHeight, pad = 28;
-    Object.assign(this, { W, H, dpr, bgs: {} });
-    c.width = W * dpr; c.height = H * dpr;
-    this.sx = (x) => pad + (x / 1000) * (W - 2 * pad);
-    this.sy = (y) => pad + (y / 1000) * (H - 2 * pad);
-    this.pts = this.data.points.map(([x, y, corpus, page]) => [this.sx(x), this.sy(y), corpus, page]);
-    if (this.ex) { this.rings = this.target(); this.anim = null; } // snap after a resize
+    const dpr = window.devicePixelRatio || 1;
+    Object.assign(this, { W: c.clientWidth, H: c.clientHeight, dpr });
+    c.width = this.W * dpr; c.height = this.H * dpr;
   },
-  background(focus) {
-    if (this.bgs[focus]) return this.bgs[focus];
-    const b = document.createElement("canvas"), { W, H, dpr } = this;
-    b.width = W * dpr; b.height = H * dpr;
-    const g = b.getContext("2d");
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    for (const [x, y, corpus] of this.pts) { // the other corpus fades back
-      g.globalAlpha = focus === -1 || corpus === focus ? 0.38 : 0.12;
-      g.fillStyle = CORPUS_COLORS[corpus];
-      g.fillRect(x - 1.2, y - 1.2, 2.4, 2.4);
-    }
-    g.globalAlpha = 1;
-    g.font = "11px 'Fragment Mono', monospace";
-    g.textAlign = "center";
-    const placed = [];
-    for (const l of this.data.labels) {
-      const t = l.text.toUpperCase(), w = g.measureText(t).width + 8, y = this.sy(l.y);
-      const x = Math.min(Math.max(this.sx(l.x), w / 2 + 2), W - w / 2 - 2); // keep labels inside the canvas
-      const box = [x - w / 2, y - 9, x + w / 2, y + 5];
-      if (placed.some((o) => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1])) continue;
-      placed.push(box);
-      g.fillStyle = "rgba(255,255,255,.85)";
-      g.fillRect(box[0], box[1], w, 14);
-      g.fillStyle = "#525252";
-      g.fillText(t, x, y + 2);
-    }
-    return (this.bgs[focus] = b);
+  project([x, y, z], spread = 1) { // rotate (yaw, then pitch), then perspective; returns [sx, sy, scale, depth]
+    x *= spread; y *= spread; z *= spread;
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+    const x1 = x * cy - z * sy, z1 = x * sy + z * cy;
+    const y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
+    const f = 3.2, s = f / (f + z2), R = Math.min(this.W, this.H) * 0.5;
+    return [this.W / 2 + x1 * s * R, this.H / 2 + y2 * s * R, s, z2];
   },
   focus() { return this.ex ? (this.ex.corpus === "langchain" ? 1 : 0) : -1; },
   target() {
-    const at = (id) => this.pts[this.data.index[id]].slice(0, 2);
+    const at = (id) => this.xyz[this.data.index[id]];
     return { gold: at(this.ex.source_id), ring: this.ex.retrieved[this.mode].map(at) };
   },
-  retarget() { // glide from wherever the rings are now to the new targets
-    if (!this.ex || !this.pts.length) return;
+  retarget() { // glide (in 3D) from wherever the rings are now to the new targets
+    if (!this.ex || !this.xyz) return;
     const to = this.target(), now = performance.now();
     // first time: the rings burst out of the correct chunk
     const from = this.rings ? this.current(now) : { gold: to.gold, ring: to.ring.map(() => to.gold) };
@@ -246,15 +248,15 @@ const searchMap = {
       (r ? `the correct chunk (dashed ring) is result #${r}.` : "the correct chunk (dashed ring) is not in its top 5.");
     this.kick();
   },
-  current(now) { // interpolated positions; rank i starts 70 ms after rank i-1
+  current(now) { // interpolated 3D positions; rank i starts 70 ms after rank i-1
     const a = this.anim;
     if (!a || STILL) return this.rings;
-    const lerp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    const lerp = (p, q, t) => p.map((v, k) => v + (q[k] - v) * t);
     const t = (i) => ease(clamp01((now - a.t0 - i * 70) / 750));
     return { gold: lerp(a.from.gold, a.to.gold, t(0)), ring: a.to.ring.map((q, i) => lerp(a.from.ring[i] || a.from.gold, q, t(i))) };
   },
-  kick() { // (re)start the frame loop; with reduced motion it draws one still frame
-    if (this.raf || !this.pts.length) return;
+  kick() { // (re)start the frame loop; with reduced motion it draws one frame per change
+    if (this.raf || !this.xyz || !this.W) return;
     const tick = () => {
       this.raf = null;
       this.frame(performance.now()); // one clock for everything (retarget also uses performance.now)
@@ -265,39 +267,71 @@ const searchMap = {
   frame(now) {
     const g = $("#map").getContext("2d"), { W, H, dpr } = this, a = this.anim;
     if (!this.born) this.born = now;
+    const dt = this.last ? now - this.last : 0;
+    this.last = now;
+    if (this.spinning && !this.drag) this.yaw += dt * 0.00012; // slow turntable spin
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
-    // intro: the cloud fades in and settles; a corpus switch cross-fades the two backgrounds
-    const intro = STILL ? 1 : ease(clamp01((now - this.born) / 1100));
+    const intro = STILL ? 1 : ease(clamp01((now - this.born) / 1400)); // big-bang: the cloud expands from the centre
     const fade = !a || STILL ? 1 : clamp01((now - a.t0) / 500);
-    const z = 0.94 + 0.06 * intro;
-    g.save();
-    g.translate(W / 2, H / 2); g.scale(z, z); g.translate(-W / 2, -H / 2);
-    const switching = a && a.fromFocus !== a.toFocus && fade < 1;
-    if (switching) { g.globalAlpha = intro * (1 - fade); g.drawImage(this.background(a.fromFocus), 0, 0, W, H); }
-    g.globalAlpha = intro * (switching ? fade : 1);
-    g.drawImage(this.background(this.focus()), 0, 0, W, H);
-    g.restore();
-    if (!this.ex || !this.rings) return;
-    const { gold, ring } = this.current(now);
+    const focus = this.focus(), from = a ? a.fromFocus : focus;
+    const weight = (corpus) => { // the other corpus fades back; a corpus switch cross-fades
+      const w = (f) => (f === -1 || corpus === f ? 1 : 0.3);
+      return w(from) + (w(focus) - w(from)) * fade;
+    };
+    // points: batch into (corpus x 4 depth bands) so near dots are brighter and bigger
+    this.pts = new Array(this.xyz.length);
+    const bands = [[], [], [], [], [], [], [], []];
+    this.xyz.forEach((p, i) => {
+      const [x, y, s, z] = this.project(p, 0.15 + 0.85 * intro);
+      const corpus = this.data.points[i][3];
+      this.pts[i] = [x, y, corpus, this.data.points[i][4]];
+      const band = Math.max(0, Math.min(3, Math.floor((z + 1.2) / 0.6)));
+      bands[corpus * 4 + band].push(x, y, s);
+    });
+    bands.forEach((list, k) => {
+      const corpus = k >> 2, band = k & 3;
+      g.globalAlpha = intro * weight(corpus) * [0.85, 0.62, 0.42, 0.26][band];
+      g.fillStyle = CORPUS_COLORS[corpus];
+      g.beginPath();
+      for (let j = 0; j < list.length; j += 3) { const r = 1.25 * list[j + 2]; g.rect(list[j] - r, list[j + 1] - r, 2 * r, 2 * r); }
+      g.fill();
+    });
+    // topic labels follow the rotation; skip any that would overlap a nearer one
+    g.font = "11px 'Fragment Mono', monospace"; g.textAlign = "center";
+    const placed = [];
+    this.labels.map((l) => ({ l, q: this.project(l.p, 0.15 + 0.85 * intro) })).sort((u, v) => u.q[3] - v.q[3])
+      .forEach(({ l, q }) => {
+        const t = l.text.toUpperCase(), w = g.measureText(t).width + 8;
+        const x = Math.min(Math.max(q[0], w / 2 + 2), W - w / 2 - 2), y = q[1];
+        const box = [x - w / 2, y - 9, x + w / 2, y + 5];
+        if (placed.some((o) => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1])) return;
+        placed.push(box);
+        g.globalAlpha = intro * clamp01(1.15 - (q[3] + 1) / 2.4) * weight(l.corpus === "langchain" ? 1 : 0);
+        g.fillStyle = "rgba(255,255,255,.85)"; g.fillRect(box[0], box[1], w, 14);
+        g.fillStyle = "#525252"; g.fillText(t, x, y + 2);
+      });
+    if (!this.ex || !this.rings) { g.globalAlpha = 1; return; }
+    const cur = this.current(now), gold = this.project(cur.gold), ring = cur.ring.map((p) => this.project(p));
     g.globalAlpha = intro;
     if (!STILL) for (const off of [0, 1200]) { // search ping: two sonar ripples from the correct chunk
       const t = ((now + off) % 2400) / 2400;
-      g.beginPath(); g.arc(gold[0], gold[1], 14 + t * 80, 0, 2 * Math.PI);
+      g.beginPath(); g.arc(gold[0], gold[1], (14 + t * 80) * gold[2], 0, 2 * Math.PI);
       g.strokeStyle = `rgba(64,86,244,${0.35 * (1 - t)})`; g.lineWidth = 1.5; g.stroke();
     }
-    g.strokeStyle = "rgba(20,20,20,.28)"; g.lineWidth = 1;
+    g.strokeStyle = "rgba(20,20,20,.3)"; g.lineWidth = 1;
     for (const p of ring) { g.beginPath(); g.moveTo(gold[0], gold[1]); g.lineTo(p[0], p[1]); g.stroke(); }
     g.setLineDash([4, 3]); g.lineDashOffset = STILL ? 0 : -now / 60; // the dashed ring slowly turns
     g.lineWidth = 2; g.strokeStyle = "#141414";
-    g.beginPath(); g.arc(gold[0], gold[1], 13, 0, 2 * Math.PI); g.stroke();
+    g.beginPath(); g.arc(gold[0], gold[1], 13 * gold[2], 0, 2 * Math.PI); g.stroke();
     g.setLineDash([]);
-    g.textAlign = "center";
-    ring.forEach((p, i) => {
-      g.beginPath(); g.arc(p[0], p[1], 7, 0, 2 * Math.PI);
+    ring.map((p, i) => [p, i]).sort((u, v) => v[0][3] - u[0][3]).forEach(([p, i]) => { // far rings first
+      const r = 7 * p[2];
+      g.beginPath(); g.arc(p[0], p[1], r, 0, 2 * Math.PI);
       g.fillStyle = "#fff"; g.fill(); // surface ring keeps overlapping marks apart
       g.lineWidth = 2; g.strokeStyle = "#141414"; g.stroke();
-      g.fillStyle = "#141414"; g.font = "500 10px Inter, sans-serif"; g.fillText(String(i + 1), p[0], p[1] + 3.5);
+      g.fillStyle = "#141414"; g.font = `500 ${Math.round(10 * p[2])}px Inter, sans-serif`;
+      g.fillText(String(i + 1), p[0], p[1] + 3.5 * p[2]);
     });
     g.globalAlpha = 1;
   },
