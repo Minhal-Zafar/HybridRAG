@@ -27,14 +27,31 @@
 
 <main id="top">
   <section class="hero wrap">
-    <p class="label">Retrieval · Reranking · Evaluation</p>
-    <h1>Hybrid search RAG over the Kubernetes and LangChain docs, measured.</h1>
-    <p class="lead">Keyword search and vector search run side by side, get merged with reciprocal rank fusion,
-      reranked by Cohere and answered with citations that are checked against their sources.
-      Then every stage is scored on 120 questions to see what actually helps.</p>
-    <div class="hero-actions">
-      <a class="btn btn-accent" href="#results">See the results</a>
-      <a class="btn btn-outline" href="#examples">Try the examples</a>
+    <div class="hero-grid">
+      <div class="hero-text">
+      <p class="label">Retrieval · Reranking · Evaluation</p>
+      <h1>Hybrid search RAG over the Kubernetes and LangChain docs, measured.</h1>
+      <p class="lead">Keyword search and vector search run side by side, get merged with reciprocal rank fusion,
+        reranked by Cohere and answered with citations that are checked against their sources.
+        Then every stage is scored on 120 questions to see what actually helps.</p>
+      <div class="hero-actions">
+        <a class="btn btn-accent" href="#results">See the results</a>
+        <a class="btn btn-outline" href="#examples">Try the examples</a>
+      </div>
+      </div>
+      <div class="map-card">
+        <div class="map-head">
+          <div><h3>Search map</h3>
+            <p id="map-caption">All 7,353 chunks, placed by t-SNE so that chunks with similar embeddings sit together.
+              Rings show where the selected retriever found its top 5 for the selected question.</p></div>
+          <div class="tabs tabs-tight" role="tablist" id="map-modes"></div>
+        </div>
+        <div class="map-wrap">
+          <canvas id="map" role="img" aria-label="Map of all chunks; the retrieved chunks for the selected question are ringed. The same results are listed as text under 'Top 5 per retriever' in the Examples section."></canvas>
+          <div class="tip" id="tip" hidden></div>
+        </div>
+        <ul class="legend" id="map-legend"></ul>
+      </div>
     </div>
     <dl class="stats" id="stats"></dl>
   </section>
@@ -97,19 +114,6 @@
     <div class="explorer">
       <ul class="qlist" id="qlist"></ul>
       <article class="detail" id="detail"></article>
-    </div>
-    <div class="map-card">
-      <div class="map-head">
-        <div><h3>Search map</h3>
-          <p id="map-caption">All 7,353 chunks, placed by t-SNE so that chunks with similar embeddings sit together.
-            Rings show where the selected retriever found its top 5 for the selected question.</p></div>
-        <div class="tabs tabs-tight" role="tablist" id="map-modes"></div>
-      </div>
-      <div class="map-wrap">
-        <canvas id="map" role="img" aria-label="Map of all chunks; the retrieved chunks for the selected question are ringed. The same results are listed in 'Top 5 per retriever' above."></canvas>
-        <div class="tip" id="tip" hidden></div>
-      </div>
-      <ul class="legend" id="map-legend"></ul>
     </div>
   </section>
 

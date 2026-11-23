@@ -82,7 +82,7 @@ function renderDetail(data, ex) {
   $("#detail").innerHTML =
     `<h3>${esc(ex.question)}</h3>` +
     `<p class="meta">${CORPORA[ex.corpus]} · labelled source: <a href="${esc(ex.url)}" target="_blank" rel="noopener">${esc(ex.url.replace(/^https:\/\//, ""))}</a></p>` +
-    `<div class="answer">${answerHtml(ex, data.chunks)}</div>${check}<div id="source-slot"></div><div id="map-slot"></div>` +
+    `<div class="answer">${answerHtml(ex, data.chunks)}</div>${check}<div id="source-slot"></div>` +
     `<p class="subhead">Top 5 per retriever (highlight = correct chunk)</p><div class="modes">${modes}</div>`;
   $("#detail").onclick = (e) => {
     const cite = e.target.closest(".cite"), row = e.target.closest("[data-chunk]");
@@ -94,7 +94,6 @@ function renderDetail(data, ex) {
       $("#source-slot").scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
   };
-  $("#map-slot").appendChild(searchMap.card); // same node moved each time: the canvas keeps its listeners
   searchMap.select(ex);
 }
 
@@ -108,6 +107,7 @@ function renderList(data, corpus) {
     const b = ev.target.closest("button");
     if (!b) return;
     $("#qlist").querySelectorAll("button").forEach((x) => x.setAttribute("aria-current", x === b));
+    searchMap.stop();
     renderDetail(data, list[Number(b.dataset.i)]);
   };
   renderDetail(data, list[0]);
@@ -164,18 +164,25 @@ const searchMap = {
   init(map, showcase) {
     this.data = map;
     this.chunks = showcase.chunks;
-    this.card = document.querySelector(".map-card");
     const c = $("#map");
     $("#map-legend").innerHTML =
       `<li><i style="background:${CORPUS_COLORS[0]}"></i>Kubernetes chunk</li><li><i style="background:${CORPUS_COLORS[1]}"></i>LangChain chunk</li>` +
       `<li><i class="ring"></i>retrieved (number = rank)</li><li><i class="ring dash"></i>correct chunk</li>`;
     tabs($("#map-modes"), { "hybrid+rerank": "Hybrid + rerank", hybrid: "Hybrid", vector: "Vector", bm25: "BM25" },
       (m) => { this.mode = m; this.draw(); });
+    const card = c.closest(".map-card");
+    ["pointerdown", "keydown"].forEach((ev) => card.addEventListener(ev, () => this.stop()));
+    c.addEventListener("mouseenter", () => this.stop());
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      let i = 0;
+      this.timer = setInterval(() => { i = (i + 1) % showcase.examples.length; this.select(showcase.examples[i]); }, 4000);
+    }
     c.addEventListener("mousemove", (e) => this.hover(e));
     c.addEventListener("mouseleave", () => (tip().hidden = true));
     window.addEventListener("resize", () => this.draw());
   },
   select(ex) { this.ex = ex; this.draw(); },
+  stop() { clearInterval(this.timer); },
   draw() {
     const c = $("#map");
     if (!this.data || !c.clientWidth) return;
