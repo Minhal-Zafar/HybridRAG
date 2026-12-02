@@ -118,8 +118,12 @@ window.addEventListener("DOMContentLoaded", () => Promise.all(
   ["data/showcase.json", "data/map.json"].map((u) => fetch(u).then((r) => r.json()))
 ).then(([data, map]) => {
   const best = data.summary.all["hybrid+rerank"];
-  $("#stats").innerHTML = [["Doc pages", "574"], ["Chunks", "7,353"], ["Eval questions", data.summary.all.n],
-    ["Best recall@5", best["recall@5"].toFixed(2)]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
+  $("#stats").innerHTML = [
+    ["Doc pages", "574", "Kubernetes concept/task pages and LangChain Python docs, cleaned of template markup."],
+    ["Chunks", "7,353", "Split at headings into ~1,500-character chunks, each embedded and BM25-indexed."],
+    ["Eval questions", data.summary.all.n, "60 per corpus, each labelled with its source page and a verbatim answer quote."],
+    ["Best recall@5", best["recall@5"].toFixed(2), "Hybrid + rerank: share of questions with the labelled chunk in the top 5."],
+  ].map(([k, v, tip]) => `<div class="stat" tabindex="0"><dt>${k}</dt><dd>${v}</dd><dd class="tipcard" role="tooltip">${tip}</dd></div>`).join("");
   tabs($("#corpus-tabs"), CORPORA, (k) => { renderResults(data.summary, k); renderRanks(data.ranks, k); });
   searchMap.init(map, data);
   tabs($("#example-tabs"), CORPORA, (k) => renderList(data, k));

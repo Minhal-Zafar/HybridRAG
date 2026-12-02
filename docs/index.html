@@ -95,11 +95,11 @@
         <div id="rank-chart" class="rank-chart"></div>
       </div>
       <div class="findings">
-        <div><h3>Rerank lifts Kubernetes</h3><p>Recall@5 rises from 0.93 (vectors) to 0.97 and MRR from 0.75 to 0.84.
+        <div class="card"><p class="pill"><i></i>Finding</p><h3>Rerank lifts Kubernetes</h3><p>Recall@5 rises from 0.93 (vectors) to 0.97 and MRR from 0.75 to 0.84.
           The reranker rescued 5 questions that hybrid fusion missed.</p></div>
-        <div><h3>Fusion alone ties vectors</h3><p>Cohere embeddings are already strong; BM25's weaker ranking pulls
+        <div class="card"><p class="pill"><i></i>Finding</p><h3>Fusion alone ties vectors</h3><p>Cohere embeddings are already strong; BM25's weaker ranking pulls
           some good chunks down. Hybrid's value is a better candidate pool for the reranker.</p></div>
-        <div><h3>BM25 still finds things</h3><p>On 6 questions keyword search found the answer and vector search did not.
+        <div class="card"><p class="pill"><i></i>Finding</p><h3>BM25 still finds things</h3><p>On 6 questions keyword search found the answer and vector search did not.
           On LangChain, rerank only matches vectors (0.92 / 0.79).</p></div>
       </div>
     </div>
@@ -121,11 +121,11 @@
     <p class="label">Limits</p>
     <h2>What these numbers do not prove.</h2>
     <div class="limits">
-      <div><h3>Small sample</h3><p>One question is 0.017 of a corpus score, so gaps of 0.01–0.03 are noise.
+      <div class="card"><p class="pill"><i></i>Limit</p><h3>Small sample</h3><p>One question is 0.017 of a corpus score, so gaps of 0.01–0.03 are noise.
         Only the BM25 gap and the Kubernetes rerank gain are clearly real.</p></div>
-      <div><h3>Generated questions</h3><p>Command A wrote the questions from the chunks. Even when told to paraphrase,
+      <div class="card"><p class="pill"><i></i>Limit</p><h3>Generated questions</h3><p>Command A wrote the questions from the chunks. Even when told to paraphrase,
         it reuses some wording, so scores are likely a little optimistic, and kinder to BM25.</p></div>
-      <div><h3>Claim check is shallow</h3><p>It checks that each sentence is covered by a citation, not that the
+      <div class="card"><p class="pill"><i></i>Limit</p><h3>Claim check is shallow</h3><p>It checks that each sentence is covered by a citation, not that the
         cited text truly supports it. It catches answers built from model memory, not subtle misreadings.</p></div>
     </div>
   </section>

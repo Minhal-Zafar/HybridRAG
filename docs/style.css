@@ -192,3 +192,34 @@ h3 { font-size: 20px; line-height: 1.3; }
 @media (max-width: 640px) { .hero { padding: 56px 16px 64px; } .hero #map { height: 380px; } }
 #map { cursor: grab; touch-action: pan-y; } /* horizontal drag rotates, vertical swipe still scrolls */
 #map:active { cursor: grabbing; }
+
+/* hover behaviour, after epistemix.com: soft grey tiles with dark tooltip cards,
+   tag pills with an accent dot, gentle zoom on cards, slight brighten on buttons */
+.btn { transition: filter .2s ease, background-color .2s ease, opacity .2s ease; }
+.btn:hover { opacity: 1; filter: brightness(1.12); }
+.btn-outline:hover { filter: none; background: #ededed; }
+
+.stats .stat { position: relative; padding: 20px 20px 16px; margin: 16px 8px 0 0; border-radius: 12px; transition: background-color .25s ease; outline: none; }
+.stats .stat:hover, .stats .stat:focus-visible { background: #ededed; }
+.stats .tipcard { position: absolute; left: 0; top: calc(100% + 8px); z-index: 6; width: max-content; max-width: 260px;
+  margin: 0; padding: 12px 14px; border-radius: 8px; background: #3d3d3d; color: #fff; font: 13px/1.45 var(--sans); letter-spacing: 0;
+  box-shadow: 0 8px 24px rgba(20,20,20,.18); opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity .2s ease, transform .2s ease; }
+.stats .stat:hover .tipcard, .stats .stat:focus-visible .tipcard { opacity: 1; transform: none; }
+
+.steps li { transition: background-color .25s ease, border-color .25s ease; }
+.steps li:hover { background: #f0f0f0; border-color: var(--line-strong); }
+
+.pill { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 16px; padding: 4px 10px; border-radius: 6px;
+  font: 11px var(--mono); text-transform: uppercase; letter-spacing: 0.08em; background: #ededed; color: #424242; }
+.pill i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.band .pill { background: #2c3750; color: #c8cedb; }
+.findings .card, .limits .card { border-radius: 12px; padding: 20px; transition: transform .35s ease, background-color .35s ease; }
+.findings .card { background: #273145; border-top: 0; }
+.limits .card { background: var(--surface); border: 1px solid var(--line); }
+.findings .card:hover, .limits .card:hover { transform: scale(1.03); }
+.findings .card:hover { background: #2c3750; }
+@media (prefers-reduced-motion: reduce) {
+  .findings .card:hover, .limits .card:hover { transform: none; }
+  .stats .tipcard { transition: none; }
+}
+@media (hover: none) { .stats .tipcard { display: none; } }
